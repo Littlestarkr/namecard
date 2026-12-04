@@ -210,8 +210,8 @@ function parseCard(text) {
     if (!out.title) out.title = parts[tIdx].replace(/[^가-힣\s]/g, '').replace(/\s+/g, ' ').trim();
     parts.forEach((p, k) => {
       if (k === tIdx) return;
-      const h = p.replace(/[^가-힣\s]/g, '').replace(/\s+/g, ' ').trim();
-      if (h.replace(/\s/g, '').length < 3) return;
+      const h = p.replace(/[^가-힣A-Za-z\s]/g, '').replace(/\s+/g, ' ').trim();   // 'IT그룹'처럼 영문이 섞인 부서명도 유지
+      if (h.replace(/\s/g, '').length < 3 || !/[가-힣]/.test(h)) return;
       if (/(은행|공사|공단|기금|협회|재단|주식회사)/.test(h)) { if (!out.org) out.org = h; }
       else if (!out.dept) out.dept = h;
     });
@@ -263,6 +263,7 @@ function parseCard(text) {
       parts.forEach(p => {
         if (!nameLine && /^[가-힣]{2,4}$/.test(p.trim()) && !new RegExp('^(' + TITLE_WORDS + ')+$').test(p.trim()) && !titleRe.test(p) && !orgRe.test(p) && !deptRe.test(p)) { nameLine = p.trim(); return; }
         { const h = p.replace(/[^가-힣]/g, ''); if (out.title && h && new RegExp('^(?:' + TITLE_WORDS + ')+$').test(h)) { if (!out.title.replace(/[^가-힣]/g, '').includes(h)) out.title += ' / ' + p.trim(); return; } }   // 직책이 이미 있으면 뒤 직책·자격명은 ' / '로 덧붙임
+        if (!out.dept && parts.length === 2 && /그룹$/.test(p.trim()) && parts.some(q => q !== p && titleRe.test(q))) { out.dept = p.trim(); return; }   // 'IT그룹 | 교수' 처럼 직책과 한 줄에 있는 ~그룹은 부서
         const strongOrg = /(주식회사|\(주\)|㈜|은행|공사|공단|협회|협의회|재단|대학교?|그룹|\bInc\b|\bCorp\b|\bBank\b|\bGroup\b|\bCompany\b)/i.test(p);
         if (!out.title && titleRe.test(p) && !strongOrg && !deptRe.test(p)) out.title = p;
         else if (!out.org && /연구소$/.test(p.trim()) && !/(팀|본부|사업부)/.test(p)) out.org = p.trim();
@@ -349,7 +350,7 @@ function parseCard(text) {
   if (!isEn) out.org = reconcileOrg(out.org, out.email, out.web, text);
   out.org = fixOrg(out.org);
   const cleanField = v => { if (!v) return ''; if (!/[가-힣]/.test(v)) return v.split(/\s+/).every(w => /^([A-Z][a-z]{2,}|[A-Z]{2,5}|&|of|and|the|[A-Z][a-z]+-[A-Z]?[a-z]+)$/.test(w)) ? v : ''; const h = (v.match(/[가-힣]/g) || []).length, e = (v.match(/[A-Za-z]/g) || []).length, o = (v.match(/[^가-힣A-Za-z0-9\s&().-]/g) || []).length; return (h >= 2 && e <= h && o <= 1) ? v : ''; };
-  if (out.dept && !deptRe.test(out.dept)) out.dept = '';
+  if (out.dept && !deptRe.test(out.dept) && !/그룹$/.test(out.dept)) out.dept = '';
   out.dept = cleanField(out.dept);
   if (out.title && !titleRe.test(out.title)) out.title = '';
   // 직책 아래 따로 적힌 자격명 줄('경영지도사')은 직책 뒤에 ' / '로 덧붙인다
@@ -447,6 +448,7 @@ function cleanOrg(o) {
     .replace(/(파트너스|파트너즈|컨설팅|컴퍼니|은행|공사|공단|협회|재단|센터|그룹|연구원|연구소|사무소|캐피탈|증권|보험|화재)\s+[가-힣]$/, '$1')
     .replace(/^[^가-힣A-Za-z0-9(㈜]+/, '')
     .replace(/[\s^~|_`'"°•·,;:…]+$/, '')
+    .replace(/\s*[(（\[]+$/, '')   // 닫히지 않은 여는 괄호 찌꺼기 'IBK기업은행('
     .replace(/\s+/g, ' ').trim();
 }
 function cleanAddr(a) {
