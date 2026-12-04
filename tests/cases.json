@@ -286,5 +286,13 @@
    "org": "가호건축사사무소",
    "title": "대표 / 도시공학박사 / 건축사"
   }
+ },
+ {
+  "name": "주소 줄이 인식되지 않고 'SUNRIO KOREA' 같은 상호·국가명 줄만 있을 때 주소로 넣지 않음",
+  "ocr": "PS\n(주)피에스마리타임\nPS marime Co,Lt\nSUNRIO KOREA\n이\n김기\n28\n(5\n1)\nM\nc.\n10-7",
+  "expect": {
+   "addr": "",
+   "org": "(주)피에스마리타임"
+  }
  }
 ]

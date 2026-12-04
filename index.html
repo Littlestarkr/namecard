@@ -237,7 +237,7 @@ function parseCard(text) {
   // 영문 주소: 175-88, Namyangman-ro, Poseung-eup, / Pyeongtaek-si, Gyeonggi-do, Republic of Korea
   const enAddrRe = /\b[A-Za-z]+-(ro|gil|daero|eup|myeon|si|gun|gu|do)\b|Republic of Korea|\bKorea\b|\b(Road|Street|Avenue|Blvd|Floor)\b/i;
   if (!out.addr) lines.forEach((l, i) => {
-    if (used.has(i) || out.addr || isContact(l) || !enAddrRe.test(l)) return;
+    if (used.has(i) || out.addr || isContact(l) || !enAddrRe.test(l) || !(/\d/.test(l) || /-(ro|gil|daero)\b/i.test(l))) return;   // 번지 숫자 없이 'SUNRIO KOREA' 같은 상호·국가명만 있는 줄은 주소가 아님
     let a = take(i), k = i + 1, added = 0;
     while (added < 2 && lines[k] && !used.has(k) && !isContact(lines[k]) && enAddrRe.test(lines[k])) { a += ' ' + take(k); k++; added++; }
     out.addr = a.replace(/^[^0-9A-Za-z(]+/, '').replace(/\s+/g, ' ').trim();
