@@ -30,6 +30,15 @@
   .pick { flex:1; text-align:center; padding:14px 8px; font-size:15px; font-weight:700; border-radius:12px; cursor:pointer; background:var(--navy); color:#fff; }
   .pick.alt { background:#e8edf7; color:var(--navy); }
   .pick input { display:none; }
+  /* 화면 안 카메라: 일부 안드로이드는 capture 속성을 무시하고 갤러리를 띄워서 직접 카메라를 연다 */
+  #camv { display:none; position:fixed; inset:0; z-index:50; background:#000; flex-direction:column; }
+  #camv.on { display:flex; }
+  #camv video { flex:1; min-height:0; width:100%; object-fit:contain; background:#000; }
+  #camv .cambar { display:flex; gap:10px; padding:12px 12px calc(12px + env(safe-area-inset-bottom)); background:#111; align-items:center; }
+  #camv .cambar button, #camv .cambar label { margin:0; flex:1; padding:14px 6px; font-size:15px; }
+  #camv #camshot { flex:1.4; background:#ffd23f; color:#111; font-size:17px; }
+  #camv .cambar label { text-align:center; font-weight:700; border-radius:12px; background:#e8edf7; color:var(--navy); cursor:pointer; }
+  #camv .camtip { color:#ddd; font-size:13px; text-align:center; padding:8px 12px 0; background:#111; }
   button { width:100%; margin-top:14px; padding:14px; font-size:16px; font-weight:700; border:0; border-radius:12px; cursor:pointer; background:var(--navy); color:#fff; }
   button.alt { background:#e8edf7; color:var(--navy); margin-top:10px; }
   #preview { display:none; width:100%; border-radius:10px; margin-top:12px; border:1px solid var(--line); }
@@ -73,7 +82,7 @@
 
   <div class="card">
     <div class="btns">
-      <label class="pick">📷 촬영<input type="file" id="cam" accept="image/*" capture="environment"></label>
+      <label class="pick" id="camBtn">📷 촬영<input type="file" id="cam" accept="image/*" capture="environment"></label>
       <label class="pick alt">🖼 사진 선택<input type="file" id="gal" accept="image/*"></label>
     </div>
     <div id="ed">
@@ -135,6 +144,15 @@
   <a class="contact" href="mailto:happyojh@gmail.com?subject=%5B%EB%AA%85%ED%95%A8%20%EC%8A%A4%EC%BA%94%5D%20%EB%AC%B8%EC%9D%98">✉ 문의하기 (happyojh@gmail.com)</a>
 </div>
 
+<div id="camv" role="dialog" aria-label="명함 촬영">
+  <video id="camvid" autoplay playsinline muted></video>
+  <div class="camtip">명함이 화면에 꽉 차게 맞추고 찍기를 누르세요. 사진은 폰 안에서만 처리됩니다.</div>
+  <div class="cambar">
+    <button type="button" id="camcancel" class="alt">취소</button>
+    <button type="button" id="camshot">📷 찍기</button>
+    <label for="cam" id="camapp">카메라 앱</label>
+  </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 /* ===== PARSER_START ===== */
@@ -1534,6 +1552,44 @@ if (typeof document !== 'undefined') {
   });
   el('cam').addEventListener('change', e => { openEditor(e.target.files[0]); e.target.value = ''; });
   el('gal').addEventListener('change', e => { openEditor(e.target.files[0]); e.target.value = ''; });
+
+  // 촬영: 화면 안에서 카메라를 직접 연다(getUserMedia). 안 되면 원래 방식(capture 속성 파일 선택)으로 넘어간다.
+  let camStream = null;
+  function camStop() {
+    if (camStream) camStream.getTracks().forEach(t => t.stop());
+    camStream = null; el('camvid').srcObject = null; el('camv').classList.remove('on');
+  }
+  el('camBtn').addEventListener('click', e => {
+    if (e.target.id === 'cam') return;              // 숨은 입력칸 자체 클릭은 그대로 둔다
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia || !window.isSecureContext) return;   // 지원 안 하면 기본 동작(파일 선택)
+    e.preventDefault();
+    md.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false })
+      .then(st => {
+        camStream = st; el('camvid').srcObject = st; el('camv').classList.add('on');
+        el('camvid').play().catch(() => {});
+      })
+      .catch(err => {
+        camStop();
+        say('화면 안 카메라를 열지 못했습니다(' + (err && err.name || '오류') + '). 폰 카메라 앱으로 엽니다. 갤러리가 뜨면 화면의 카메라 아이콘을 누르거나, 카메라 권한을 허용한 뒤 다시 눌러 주세요.');
+        try { el('cam').click(); } catch (e2) {}
+      });
+  });
+  el('camcancel').addEventListener('click', camStop);
+  el('camapp').addEventListener('click', () => setTimeout(camStop, 0));
+  el('camshot').addEventListener('click', () => {
+    const v = el('camvid'), track = camStream && camStream.getVideoTracks()[0];
+    if (!track) { camStop(); return; }
+    const fromVideo = () => new Promise((res, rej) => {
+      if (!v.videoWidth) { rej(new Error('카메라 화면이 아직 준비되지 않았습니다. 잠시 뒤 다시 찍어 주세요.')); return; }
+      const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext('2d').drawImage(v, 0, 0);
+      c.toBlob(b => b ? res(b) : rej(new Error('사진을 만들지 못했습니다.')), 'image/jpeg', 0.95);
+    });
+    // ImageCapture가 되면 카메라 최대 해상도로 찍고, 안 되면 화면 영상에서 한 장 뜬다
+    const shot = (window.ImageCapture ? new ImageCapture(track).takePhoto().catch(fromVideo) : fromVideo());
+    shot.then(b => { camStop(); openEditor(b); }).catch(err => say(err.message));
+  });
 
   el('dl').addEventListener('click', () => {
     const list = allCards();
