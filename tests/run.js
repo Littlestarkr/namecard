@@ -22,7 +22,10 @@ const mv = [
   ['hello@naver.com', 'hel1o@naver.com', 'hel1o@naver.com'],   // 숫자 옆이 아니면 확대 읽기 쪽을 따름(후보 칩이 보완)
   ['kim@a.com', 'lee@a.com', 'lee@a.com'],
   ['happyhome2115@daum.net', 'ppyhome2115@daum..net', 'happyhome2115@daum.net'],   // 한쪽에서 앞 글자 누락
-  ['ppyhome2115@daum.net', 'happyhome2115@daum.net', 'happyhome2115@daum.net']
+  ['ppyhome2115@daum.net', 'happyhome2115@daum.net', 'happyhome2115@daum.net'],
+  ['E.je1227@naver.com', 'E.j1227@ner.com', 'je1227@ner.com'],   // 한쪽에서 중간 글자 누락 + 포털 도메인 오인식(도메인은 parseCard의 fixEmail이 고침)
+  ['E.j1227@naver.com', 'E.je1227@naver.com', 'E.je1227@naver.com'],
+  ['ab12@naver.com', 'xyab12@naver.com', 'xyab12@naver.com']
 ];
 for (const [A, B, want] of mv) { const got = ctx.mergeEmailVotes(A, B); if (got === want) pass++; else { fail++; console.log('✗ 이메일 투표 실패:', A, B, '기대', want, '실제', got); } }
 // 이메일 후보에 정답이 들어가는지(앞쪽 3개 안)
