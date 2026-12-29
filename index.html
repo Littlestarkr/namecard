@@ -287,8 +287,11 @@ function parseCard(text) {
     // '강남지역본부 | 고경력직원(교수)' 같은 구분자 줄
     const parts = l.split(/\s*[|/·ㅣ]\s*/).filter(Boolean);
     if (parts.length > 1) {
+      // 이름은 나머지 칸이 모두 직책·회사·부서인 줄('홍길동 / 대표')에서만 뽑는다. '디지털마케팅/AI활용/창업지원' 같은 업무 나열 줄의 끝 조각은 이름이 아님
+      const roleLike = q => { const h = q.replace(/[^가-힣]/g, ''); return !!h && (new RegExp('^(?:' + TITLE_WORDS + ')+$').test(h) || titleRe.test(q) || orgRe.test(q) || deptRe.test(q)); };
+      const nameOk = p => parts.every(q => q === p || roleLike(q));
       parts.forEach(p => {
-        if (!nameLine && /^[가-힣]{2,4}$/.test(p.trim()) && !new RegExp('^(' + TITLE_WORDS + ')+$').test(p.trim()) && !titleRe.test(p) && !orgRe.test(p) && !deptRe.test(p)) { nameLine = p.trim(); return; }
+        if (!nameLine && nameOk(p) && /^[가-힣]{2,4}$/.test(p.trim()) && !new RegExp('^(' + TITLE_WORDS + ')+$').test(p.trim()) && !titleRe.test(p) && !orgRe.test(p) && !deptRe.test(p)) { nameLine = p.trim(); return; }
         { const h = p.replace(/[^가-힣]/g, ''); if (out.title && h && new RegExp('^(?:' + TITLE_WORDS + ')+$').test(h)) { if (!out.title.replace(/[^가-힣]/g, '').includes(h)) out.title += ' / ' + p.trim(); return; } }   // 직책이 이미 있으면 뒤 직책·자격명은 ' / '로 덧붙임
         if (!out.dept && parts.length === 2 && /그룹$/.test(p.trim()) && parts.some(q => q !== p && titleRe.test(q))) { out.dept = p.trim(); return; }   // 'IT그룹 | 교수' 처럼 직책과 한 줄에 있는 ~그룹은 부서
         const strongOrg = /(주식회사|\(주\)|㈜|은행|공사|공단|협회|협의회|재단|대학교?|그룹|\bInc\b|\bCorp\b|\bBank\b|\bGroup\b|\bCompany\b)/i.test(p);
@@ -304,7 +307,7 @@ function parseCard(text) {
   // '(주)꿈제작소 대표이사' 처럼 회사명 뒤에 직책이 붙은 줄: 회사와 직책으로 나눈다
   lines.forEach((l, i) => {
     if (used.has(i) || out.org || addrRe.test(l) || /\d{2,}|@/.test(l)) return;
-    const m = l.match(new RegExp('^(.*\\S)\\s+((?:' + TITLE_WORDS + ')+)$'));
+    const m = l.match(new RegExp('^(.*?\\S)\\s+((?:' + TITLE_WORDS + ')+(?:\\s+(?:' + TITLE_WORDS + ')+)*)$'));   // 띄어 쓴 복합 직책('(주)공감나래 대표 컨설턴트')도 통째로 직책
     if (!m || !orgRe.test(m[1])) return;
     out.org = m[1]; out.title = out.title ? m[2] + ' / ' + out.title : m[2]; used.add(i);
   });
