@@ -210,7 +210,7 @@ function parseCard(text) {
       else if (isMob) { if (!out.mobile) out.mobile = num; }
       else if (lab === 'T') { if (!out.tel) out.tel = num; else if (!out.fax) out.fax = num; }
       else if (!out.tel) out.tel = num;
-      else if (!out.fax && /^0505|^0[2-6]\d?-?\d{3,4}-?\d{4}$/.test(num)) out.fax = num;
+      else if (!out.fax && /^050\d|^0[2-6]\d?-?\d{3,4}-?\d{4}$/.test(num)) out.fax = num;   // 표시(F) 없이 읽힌 두 번째 번호: 050x(0504·0505 등)·지역번호면 팩스
       const ex = l.match(/\[\s*(?:내선\s*)?(\d{2,5})\s*\]|내선\s*(\d{2,5})|ext\.?\s*(\d{2,5})/i);
       if (ex && !out.ext) out.ext = ex[1] || ex[2] || ex[3];
     }
